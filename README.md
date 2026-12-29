@@ -52,7 +52,38 @@ HOOK
 sudo chmod 0750 /etc/letsencrypt/renewal-hooks/deploy/electrumx-tls.sh
 ```
 
-Confirm the lineage path with `sudo certbot certificates` before installing the hook. The hook should run only for the production IP certificate.
+Confirm the lineage path with `sudo /snap/bin/certbot certificates` before installing the hook. The hook should run only for the production IP certificate.
+
+## Publish with GitHub Pages
+
+In the repository settings, open **Pages** and set:
+
+- Source: **Deploy from a branch**
+- Branch: **electrum-explorer**
+- Folder: **/(root)**
+
+Save the setting. The expected project site is `https://australiacash.github.io/simple-explorer/`. The browser origin sent to the bridge is `https://australiacash.github.io`, which is already the configured allowlist entry. Do not point Pages at `main` until this branch has been accepted as the production explorer.
+
+After Pages finishes deploying, open the site, confirm the status reads **Electrum connected**, and test one known AUS address and transaction. Browser developer tools should show a successful WebSocket connection to `wss://207.148.87.64/electrum`.
+
+### Live transport smoke test
+
+From the VPS, the bridge can be tested with:
+
+```sh
+wscat -c wss://207.148.87.64/electrum -o https://australiacash.github.io
+```
+
+Then send one JSON-RPC request per line:
+
+```json
+{"id":1,"method":"server.version","params":["AustraliaCash Explorer","1.4"]}
+{"id":2,"method":"server.features","params":[]}
+{"id":3,"method":"blockchain.headers.subscribe","params":[]}
+{"id":4,"method":"server.ping","params":[]}
+```
+
+The version response and WebSocket handshake have been confirmed. Check the other responses before publishing.
 
 ## Electrum methods used
 
