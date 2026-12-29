@@ -1,62 +1,72 @@
 # AustraliaCash Explorer
 
-Static GitHub Pages explorer for AUS mainnet. The browser talks Electrum JSON-RPC over WSS. ElectrumX remains the blockchain data source; a small read-only transport bridge forwards WebSocket frames to the existing Electrum TCP listener. The bridge does not provide a second API or index data.
+A static, read-only AUS mainnet explorer. The browser connects directly to AustraliaCash ElectrumX using JSON-RPC over secure WebSockets. GitHub Pages hosts the frontend; the VPS runs a small WSS-to-TCP transport bridge. ElectrumX remains the sole blockchain data source.
 
-## Current server facts
+## Live endpoints
 
-The tested ElectrumX 2.0.1 service is currently on `127.0.0.1:50001` (TCP), protocol 1.4, with genesis hash `aa43989047f144331fc6400859c691b11c0e111ead1977511d340860c1c5ad1f`. Address script-hash balance/history/listunspent, block headers and Core header-hash agreement were tested. WSS is **not yet deployed**. The public hostname is not assumed to exist.
+- Explorer WSS: `wss://207.148.87.64/electrum`
+- WSS bridge: `127.0.0.1:8765` (loopback only)
+- ElectrumX TCP: `127.0.0.1:50001` (loopback only)
+- Native ElectrumX TLS: `207.148.87.64:50002` (used by native clients such as Nexus)
+- ElectrumX version: `ElectrumX 2.0.1`
+- Negotiated protocol: `1.4`; server maximum: `1.7.0`
+- AUS genesis hash: `aa43989047f144331fc6400859c691b11c0e111ead1977511d340860c1c5ad1f`
 
-## 1. Deploy the WebSocket bridge on the ElectrumX host
+The WSS handshake and `server.version` response have been verified against the live VPS.
 
-Install Node.js 18+ and run:
+## Frontend features
+
+- Live mainnet height and recent block headers.
+- Header hash calculation and block header details (previous hash, Merkle root, timestamp, version, bits and nonce).
+- AUS Base58Check P2PKH (version 23) and P2SH (version 5) address validation.
+- AUS Bech32 / Bech32m witness address checksum and witness-program validation.
+- Address confirmed/unconfirmed balance, transaction history and unspent outputs.
+- Transaction decoding for legacy and SegWit transactions, including inputs, outputs, output addresses/scripts, calculated txid and fee when previous outputs can be retrieved.
+- Responsive, static frontend; no wallet keys, node RPC credentials, application framework or external font dependency.
+
+## Deployment
+
+The bridge runs under the existing unprivileged `oem:users` account and connects only to the local ElectrumX TCP listener. It is managed by `aus-electrum-ws-bridge.service`.
+
+The bridge environment file is `/etc/aus-electrum-ws-bridge.env`. It binds to `127.0.0.1:8765`, forwards to `127.0.0.1:50001`, and allows the GitHub Pages origin `https://australiacash.github.io`. Keep both TCP ports private.
+
+Nginx terminates TLS on port 443 using the production IP certificate at `/etc/electrumx/tls/fullchain.pem` and `privkey.pem`, and proxies only `/electrum` to the loopback bridge. The deployed endpoint is set in `config.js`.
+
+### Certificate renewal
+
+The IP certificate is also used by Nginx. The Certbot deploy hook must copy the renewed certificate into `/etc/electrumx/tls/`, restart ElectrumX, and reload Nginx. For the existing Certbot lineage, install this hook:
 
 ```sh
-sudo mkdir -p /opt/aus-electrum-ws-bridge
-sudo cp bridge/server.js bridge/package.json /opt/aus-electrum-ws-bridge/
-cd /opt/aus-electrum-ws-bridge
-sudo npm install --omit=dev
-sudo install -m 600 bridge/aus-electrum-ws-bridge.env.example /etc/aus-electrum-ws-bridge.env
+sudo tee /etc/letsencrypt/renewal-hooks/deploy/electrumx-tls.sh >/dev/null <<'HOOK'
+#!/bin/bash
+set -euo pipefail
+EXPECTED_LINEAGE="/etc/letsencrypt/live/207.148.87.64-prod"
+TLS_DIR="/etc/electrumx/tls"
+if [[ "${RENEWED_LINEAGE:-}" != "$EXPECTED_LINEAGE" ]]; then exit 0; fi
+install -d -o root -g users -m 0750 "$TLS_DIR"
+install -o root -g users -m 0640 "$RENEWED_LINEAGE/fullchain.pem" "$TLS_DIR/fullchain.pem"
+install -o root -g users -m 0640 "$RENEWED_LINEAGE/privkey.pem" "$TLS_DIR/privkey.pem"
+systemctl restart electrumx
+systemctl reload nginx
+HOOK
+sudo chmod 0750 /etc/letsencrypt/renewal-hooks/deploy/electrumx-tls.sh
 ```
 
-Edit `/etc/aus-electrum-ws-bridge.env`. Set `ALLOWED_ORIGINS` to the exact published Pages origin (for example `https://australiacash.github.io`, once the Pages URL is confirmed). Keep the bridge bound to loopback; do not expose port 8765 publicly.
+Confirm the lineage path with `sudo certbot certificates` before installing the hook. The hook should run only for the production IP certificate.
 
-Install `bridge/aus-electrum-ws-bridge.service` as `/etc/systemd/system/aus-electrum-ws-bridge.service`, then:
-
-```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now aus-electrum-ws-bridge
-sudo systemctl status aus-electrum-ws-bridge
-```
-
-The service account in the example is `electrumx`; change it to a dedicated unprivileged account if that is not appropriate on the host.
-
-## 2. Expose WSS through the existing TLS reverse proxy
-
-Add the contents of `bridge/nginx-electrum-location.conf` to the TLS virtual host for the Electrum hostname. The hostname must point to the Vultr host and have a valid certificate. The bridge itself remains on `127.0.0.1:8765`; only HTTPS/WSS port 443 is public.
-
-The bridge allows only read-only Electrum methods and enforces an origin allowlist and connection limit. It forwards JSON-RPC lines to the existing TCP listener at `127.0.0.1:50001`.
-
-## 3. Configure the frontend
-
-Set `websocket` in `config.js` to the actual deployed endpoint, e.g. `wss://electrumx.example.org/electrum`. Do not leave the placeholder in production.
-
-## 4. GitHub Pages
-
-Repository Settings → Pages → Deploy from a branch → choose `main` (or the release branch) and `/(root)`. No build step is required.
-
-## Implemented frontend methods
+## Electrum methods used
 
 - `server.version`, `server.features`
 - `blockchain.headers.subscribe`, `blockchain.block.headers`, `blockchain.block.header`
 - `blockchain.scripthash.get_balance`, `blockchain.scripthash.get_history`, `blockchain.scripthash.listunspent`
 - `blockchain.transaction.get`, `blockchain.transaction.get_height`
 
-Address script conversion targets AUS Base58 P2PKH (23), P2SH (5), and Bech32 HRP `aus`.
+## Protocol limitations / future server work
 
-## Known remaining work before production
+Standard ElectrumX exposes headers and individual transactions, not complete raw blocks. Consequently, full block transaction lists, block-hash-to-height lookup and AustraliaCash AuxPoW payload display require a server-side ElectrumX extension or a separate read-only block-data service. The explorer deliberately does not fabricate these fields.
 
-The first frontend pass currently provides live height/recent headers and address balances/history/UTXOs. Full transaction decoding, full block transaction lists, AuxPoW display, block-hash-to-height search, Bech32 checksum verification and browser-side end-to-end tests remain to be completed. The Electrum transaction methods and WSS bridge must be tested against the running production service before enabling public Pages deployment.
+Before calling the explorer fully production-ready, complete browser end-to-end testing against the live WSS endpoint, confirm Pages publishing, and validate representative AUS legacy, P2SH and Bech32 addresses and transactions against Core.
 
 ## Security
 
-No wallet secrets or node RPC credentials belong here. Keep Electrum TCP private, bridge loopback-only, use trusted TLS, exact origin allowlisting, and a firewall that exposes only the intended public TLS endpoint.
+The bridge is read-only and has an explicit method allowlist, an origin allowlist and a connection limit. It does not expose wallet signing, broadcast, node RPC credentials or private keys. Keep ports 50001 and 8765 bound to loopback. Expose only HTTPS/WSS port 443 and the separately required native Electrum TLS port 50002.
