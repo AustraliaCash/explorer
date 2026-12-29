@@ -1,0 +1,1 @@
+window.AUS_EXPLORER_CONFIG = { network:"mainnet", symbol:"AUS", decimals:8, websocket:"wss://YOUR-ELECTRUM-HOST:WSS-PORT", reconnectMs:4000, refreshMs:30000 };
