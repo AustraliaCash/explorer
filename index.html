@@ -1,3 +1,25 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1214"><title>AustraliaCash Explorer</title><link rel="stylesheet" href="styles.css"></head><body>
-<header><a class="brand" href="#/">AUS <small>BLOCKCHAIN EXPLORER</small></a><form id="search"><input id="query" placeholder="Search address, transaction, block hash or height" autocomplete="off"><button>Search</button></form><span id="status">Connecting…</span></header><main id="app"><p class="loading">Connecting to AustraliaCash Electrum server…</p></main><footer>AUSTRALIACASH · AUS MAINNET · READ-ONLY</footer>
-<script src="config.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1214">
+  <meta name="description" content="AustraliaCash (AUS) mainnet blockchain explorer. Search addresses, transactions and blocks using the AustraliaCash Electrum network.">
+  <title>AustraliaCash Explorer — AUS Mainnet</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="#/" aria-label="AustraliaCash Explorer home">AUS <small>BLOCKCHAIN EXPLORER</small></a>
+    <form id="search" role="search">
+      <input id="query" aria-label="Search the AustraliaCash blockchain" placeholder="Search address, transaction ID or block height" autocomplete="off" spellcheck="false">
+      <button type="submit">Search</button>
+    </form>
+    <span id="status" role="status" aria-live="polite">Connecting…</span>
+  </header>
+  <main id="app"><p class="loading">Connecting to AustraliaCash Electrum server…</p></main>
+  <footer>AUSTRALIACASH · AUS MAINNET · READ-ONLY</footer>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
