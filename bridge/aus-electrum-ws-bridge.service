@@ -5,8 +5,8 @@ Wants=electrumx.service
 
 [Service]
 Type=simple
-User=electrumx
-Group=electrumx
+User=oem
+Group=oem
 WorkingDirectory=/opt/aus-electrum-ws-bridge
 EnvironmentFile=/etc/aus-electrum-ws-bridge.env
 ExecStart=/usr/bin/node /opt/aus-electrum-ws-bridge/server.js
