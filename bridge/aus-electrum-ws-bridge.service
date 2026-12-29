@@ -6,7 +6,7 @@ Wants=electrumx.service
 [Service]
 Type=simple
 User=oem
-Group=oem
+Group=users
 WorkingDirectory=/opt/aus-electrum-ws-bridge
 EnvironmentFile=/etc/aus-electrum-ws-bridge.env
 ExecStart=/usr/bin/node /opt/aus-electrum-ws-bridge/server.js
@@ -16,7 +16,6 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/log
 
 [Install]
 WantedBy=multi-user.target
