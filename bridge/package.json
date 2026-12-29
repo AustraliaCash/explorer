@@ -1,0 +1,10 @@
+{
+  "name": "aus-electrum-ws-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Read-only WebSocket transport bridge for the AustraliaCash ElectrumX server",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}
